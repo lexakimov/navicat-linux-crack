@@ -310,6 +310,40 @@ func TestPatchLibraryWith18Fixture(t *testing.T) {
 	}
 }
 
+func TestPatchLibraryWith1803Fixture(t *testing.T) {
+	path := "libcc.so.18.0.3"
+	original, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	patched, err := patchLibrary(original, key, &profile1803)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(patched) != len(original) || bytes.Equal(patched, original) {
+		t.Fatal("patch must modify the library without changing its size")
+	}
+	e, err := elf.NewFile(bytes.NewReader(original))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer e.Close()
+	slotOff, err := vaToOffset(e, profile1803.registrationDialogVTableEntry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := binary.LittleEndian.Uint64(patched[slotOff:]); got != profile1803.manualWrapperVA {
+		t.Fatalf("registration vtable points to %#x, want wrapper %#x", got, profile1803.manualWrapperVA)
+	}
+	if got := binary.LittleEndian.Uint64(patched[profile1803.registrationDialogRelocOff+16:]); got != profile1803.manualWrapperVA {
+		t.Fatalf("registration relocation points to %#x, want wrapper %#x", got, profile1803.manualWrapperVA)
+	}
+}
+
 func TestMenuItemsHaveNoLockExplanations(t *testing.T) {
 	var output bytes.Buffer
 	printInteractiveMenu(&output, menuState{})
@@ -360,6 +394,20 @@ func TestActionNumberColorOnlyInTerminal(t *testing.T) {
 	want := "\x1b[36m[4]\x1b[0m License key: NAVC-TEST-TEST-TEST\nNext step"
 	if got := colorActionNumber(line, true); got != want {
 		t.Fatalf("only the action number should be cyan: %q", got)
+	}
+}
+
+func TestGeneratedValuesColorOnlyInTerminal(t *testing.T) {
+	for _, test := range []struct{ input, want string }{
+		{"[4] License key: NAVC-TEST-TEST-TEST\nNext step", "[4] License key: \x1b[1;32mNAVC-TEST-TEST-TEST\x1b[0m\nNext step"},
+		{"[5] Manual activation\n\nGenerated Activation Code:\nABC+/=", "[5] Manual activation\n\nGenerated Activation Code:\n\x1b[1;32mABC+/=\x1b[0m"},
+	} {
+		if got := colorGeneratedValues(test.input, false); got != test.input {
+			t.Fatalf("plain output changed: %q", got)
+		}
+		if got := colorGeneratedValues(test.input, true); got != test.want {
+			t.Fatalf("colored output = %q, want %q", got, test.want)
+		}
 	}
 }
 

@@ -288,7 +288,7 @@ func renderInteractiveBody(output io.Writer, header string, history []string, cl
 	useANSI := isTerminalOutput(output)
 
 	for _, message := range history {
-		fmt.Fprintf(output, "\n%s\n", colorActionNumber(message, useANSI))
+		fmt.Fprintf(output, "\n%s\n", colorActionNumber(colorGeneratedValues(message, useANSI), useANSI))
 	}
 
 	fmt.Fprintln(output)
@@ -329,6 +329,27 @@ func colorActionNumber(line string, useANSI bool) string {
 		return line
 	}
 	return "\x1b[36m" + line[:3] + "\x1b[0m" + line[3:]
+}
+
+func colorGeneratedValues(message string, useANSI bool) string {
+	if !useANSI {
+		return message
+	}
+	for _, prefix := range []string{"[4] License key: ", "Generated Activation Code:\n"} {
+		start := strings.Index(message, prefix)
+		if start < 0 {
+			continue
+		}
+		start += len(prefix)
+		end := len(message)
+		if newline := strings.IndexByte(message[start:], '\n'); newline >= 0 {
+			end = start + newline
+		}
+		if end > start {
+			message = message[:start] + "\x1b[1;32m" + message[start:end] + "\x1b[0m" + message[end:]
+		}
+	}
+	return message
 }
 
 func promptLine(reader *bufio.Reader, output io.Writer, prompt string) (string, error) {

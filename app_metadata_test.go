@@ -14,6 +14,7 @@ func TestDetectAppMetadataFromFixtures(t *testing.T) {
 	}{
 		{name: "Navicat 17", env: "NAVICAT_17_APP_ROOT", version: "17.3.10", major: 17},
 		{name: "Navicat 18", env: "NAVICAT_18_APP_ROOT", version: "18.0.2", major: 18},
+		{name: "Navicat 18.0.3", env: "NAVICAT_1803_APP_ROOT", version: "18.0.3", major: 18},
 	}
 
 	for _, test := range tests {
