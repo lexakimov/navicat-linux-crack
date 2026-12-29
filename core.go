@@ -122,7 +122,26 @@ var profile1803 = libraryProfile{
 	dialogFieldOffset:             0x70,
 }
 
-var supportedProfiles = []*libraryProfile{&profile17310, &profile1802, &profile1803}
+// Linux x86-64 Navicat Premium 18.0.4.
+var profile1804 = libraryProfile{
+	sha256:                        "edd4f715e6fe810ef17ff0e093e2c9593c8f3ce12c27d7713c620de9920c34ed",
+	originalBuilderPrefix:         originalBuilderPrefix,
+	oldKeyBase64:                  oldKeyBase64,
+	keyBuilderVA:                  0x9fd0af0,
+	keyBuilderEndVA:               0x9fd0bfb,
+	publicKeyStorageVA:            0x3310200,
+	manualWrapperVA:               0x9fd0b30,
+	appendVA:                      0x60a0450,
+	registrationDialogBuilderVA:   0x9fcc7e0,
+	registrationDialogVTableEntry: 0xc200d78,
+	registrationDialogRelocOff:    0x5ab740,
+	registrationDialogFuncVA:      0x9ff01c0,
+	manualDialogVTableEntryVA:     0xc200de8,
+	manualDialogFuncVA:            0x9fc4360,
+	dialogFieldOffset:             0x70,
+}
+
+var supportedProfiles = []*libraryProfile{&profile17310, &profile1802, &profile1803, &profile1804}
 
 func privateKeyPath(version string) string {
 	return filepath.Join("/tmp", "navicat-crack-private-key-"+version+".pem")

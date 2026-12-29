@@ -5,6 +5,7 @@ This tool currently supports the Linux x86_64 builds:
 - **Navicat Premium 17.3.10**
 - **Navicat Premium 18.0.2**
 - **Navicat Premium 18.0.3**
+- **Navicat Premium 18.0.4**
 
 It verifies `usr/lib/libcc.so` before making any changes and rejects other builds.
 

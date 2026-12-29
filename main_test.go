@@ -344,6 +344,39 @@ func TestPatchLibraryWith1803Fixture(t *testing.T) {
 	}
 }
 
+func TestPatchLibraryWith1804Fixture(t *testing.T) {
+	original, err := os.ReadFile("libcc.so.18.0.4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	patched, err := patchLibrary(original, key, &profile1804)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(patched) != len(original) || bytes.Equal(patched, original) {
+		t.Fatal("patch must modify the library without changing its size")
+	}
+	e, err := elf.NewFile(bytes.NewReader(original))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer e.Close()
+	slotOff, err := vaToOffset(e, profile1804.registrationDialogVTableEntry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := binary.LittleEndian.Uint64(patched[slotOff:]); got != profile1804.manualWrapperVA {
+		t.Fatalf("registration vtable points to %#x, want wrapper %#x", got, profile1804.manualWrapperVA)
+	}
+	if got := binary.LittleEndian.Uint64(patched[profile1804.registrationDialogRelocOff+16:]); got != profile1804.manualWrapperVA {
+		t.Fatalf("registration relocation points to %#x, want wrapper %#x", got, profile1804.manualWrapperVA)
+	}
+}
+
 func TestMenuItemsHaveNoLockExplanations(t *testing.T) {
 	var output bytes.Buffer
 	printInteractiveMenu(&output, menuState{})
@@ -408,6 +441,17 @@ func TestGeneratedValuesColorOnlyInTerminal(t *testing.T) {
 		if got := colorGeneratedValues(test.input, true); got != test.want {
 			t.Fatalf("colored output = %q, want %q", got, test.want)
 		}
+	}
+}
+
+func TestErrorColorOnlyInTerminal(t *testing.T) {
+	message := "[5] Error: request size is 0 bytes; expected 256"
+	if got := colorErrorMessage(message, false); got != message {
+		t.Fatalf("plain error changed: %q", got)
+	}
+	want := "[5] \x1b[31mError: request size is 0 bytes; expected 256\x1b[0m"
+	if got := colorErrorMessage(message, true); got != want {
+		t.Fatalf("colored error = %q, want %q", got, want)
 	}
 }
 

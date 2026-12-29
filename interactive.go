@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -55,6 +56,7 @@ type menuState struct {
 type interactiveSession struct {
 	metadata       appMetadata
 	library        libraryFile
+	appRoot        string
 	keyPath        string
 	keyFile        string
 	keyExists      bool
@@ -72,6 +74,10 @@ func newInteractiveSession(root string, input io.Reader, output io.Writer) (*int
 		return nil, err
 	}
 	metadata, err := detectAppMetadata(root)
+	if err != nil {
+		return nil, err
+	}
+	appRoot, err := filepath.Abs(root)
 	if err != nil {
 		return nil, err
 	}
@@ -98,6 +104,7 @@ func newInteractiveSession(root string, input io.Reader, output io.Writer) (*int
 	s := &interactiveSession{
 		metadata:  metadata,
 		library:   library,
+		appRoot:   appRoot,
 		keyFile:   keyFile,
 		keyExists: keyExists,
 		header:    header,
@@ -195,7 +202,22 @@ func (s *interactiveSession) patchLibrary() (string, error) {
 	s.library.patched = true
 	s.patchCompleted = true
 
-	return "[3] Patch libcc.so...\nlibcc.so.backup created\nlibcc.so successfully patched!", nil
+	return "[3] Patch libcc.so...\nlibcc.so.backup created\nlibcc.so successfully patched!\n\n" + s.repackInstructions(), nil
+}
+
+func (s *interactiveSession) repackInstructions() string {
+	imageName := fmt.Sprintf("navicat%d-%s-%s-x86_64-repack.AppImage",
+		s.metadata.major, strings.ToLower(s.metadata.edition), s.metadata.language)
+	return "Now repack the application with appimagetool:\n\n" +
+		"cd " + shellQuote(filepath.Dir(s.appRoot)) + "\n" +
+		"wget https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage\n" +
+		"chmod +x appimagetool-x86_64.AppImage\n" +
+		"./appimagetool-x86_64.AppImage " + shellQuote(filepath.Base(s.appRoot)) + " " + shellQuote(imageName) + "\n" +
+		"chmod +x " + shellQuote(imageName)
+}
+
+func shellQuote(value string) string {
+	return "'" + strings.ReplaceAll(value, "'", "'\\''") + "'"
 }
 
 func (s *interactiveSession) generateLicenseKey() (string, error) {
@@ -288,7 +310,10 @@ func renderInteractiveBody(output io.Writer, header string, history []string, cl
 	useANSI := isTerminalOutput(output)
 
 	for _, message := range history {
-		fmt.Fprintf(output, "\n%s\n", colorActionNumber(colorGeneratedValues(message, useANSI), useANSI))
+		message = colorGeneratedValues(message, useANSI)
+		message = colorRepackCommands(message, useANSI)
+		message = colorErrorMessage(message, useANSI)
+		fmt.Fprintf(output, "\n%s\n", colorActionNumber(message, useANSI))
 	}
 
 	fmt.Fprintln(output)
@@ -350,6 +375,26 @@ func colorGeneratedValues(message string, useANSI bool) string {
 		}
 	}
 	return message
+}
+
+func colorRepackCommands(message string, useANSI bool) string {
+	if !useANSI {
+		return message
+	}
+	const heading = "Now repack the application with appimagetool:\n\n"
+	start := strings.Index(message, heading)
+	if start < 0 {
+		return message
+	}
+	start += len(heading)
+	return message[:start] + "\x1b[3;38;5;183m" + message[start:] + "\x1b[0m"
+}
+
+func colorErrorMessage(message string, useANSI bool) string {
+	if !useANSI || len(message) < 11 || message[0] != '[' || message[2] != ']' || !strings.HasPrefix(message[3:], " Error: ") {
+		return message
+	}
+	return message[:4] + "\x1b[31m" + message[4:] + "\x1b[0m"
 }
 
 func promptLine(reader *bufio.Reader, output io.Writer, prompt string) (string, error) {
